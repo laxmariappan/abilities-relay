@@ -77,7 +77,7 @@
 		}
 
 		try {
-			const result = await callAbilityRest( tool._meta.abilityName, params, nonce, restUrl );
+			const result = await callAbilityRest( tool._meta.abilityName, params, nonce, restUrl, tool._meta.readonly );
 			window.dispatchEvent( new CustomEvent( 'webmcp-adapter:result', { detail: { tool, result, ok: true } } ) );
 			return trimOutput( JSON.stringify( result ) );
 		} catch ( err ) {
@@ -133,18 +133,33 @@
 	 * @param {string} nonce        wp_rest nonce.
 	 * @param {string} restUrl      WordPress REST root URL.
 	 */
-	async function callAbilityRest( abilityName, params, nonce, restUrl ) {
-		const url = restUrl.replace( /\/$/, '' ) + '/wp-abilities/v1/abilities/' + encodeURIComponent( abilityName ) + '/run';
+	async function callAbilityRest( abilityName, params, nonce, restUrl, isReadOnly ) {
+		const base = restUrl.replace( /\/$/, '' ) + '/wp-abilities/v1/abilities/' + encodeURIComponent( abilityName ) + '/run';
 
-		const response = await fetch( url, {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: {
-				'Content-Type': 'application/json',
-				'X-WP-Nonce': nonce,
-			},
-			body: JSON.stringify( params ),
-		} );
+		// Read-only abilities use GET (params as query string); writes use POST.
+		let url, fetchInit;
+		if ( isReadOnly ) {
+			const qs = Object.keys( params ).length ? '?' + new URLSearchParams( params ).toString() : '';
+			url       = base + qs;
+			fetchInit = {
+				method: 'GET',
+				credentials: 'same-origin',
+				headers: { 'X-WP-Nonce': nonce },
+			};
+		} else {
+			url       = base;
+			fetchInit = {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: {
+					'Content-Type': 'application/json',
+					'X-WP-Nonce': nonce,
+				},
+				body: JSON.stringify( params ),
+			};
+		}
+
+		const response = await fetch( url, fetchInit );
 
 		if ( ! response.ok ) {
 			const body = await response.text();
