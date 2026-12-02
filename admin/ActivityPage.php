@@ -1,31 +1,39 @@
 <?php
 /**
- * Activity log admin page: last 100 agent calls.
+ * Activity log page: last 100 agent tool calls.
+ *
+ * @package abilities-relay
  */
 
-defined( 'ABSPATH' ) || exit;
+declare( strict_types = 1 );
 
-class Abilities_Relay_Activity_Page {
+namespace Abilities_Relay\Admin;
 
-	const MENU_SLUG = 'abilities-relay-activity';
+use Abilities_Relay\ActivityLog;
 
-	public static function register() {
+defined( 'ABSPATH' ) || exit();
+
+final class ActivityPage {
+
+	public const MENU_SLUG = 'abilities-relay-activity';
+
+	public static function register(): void {
 		add_submenu_page(
-			'abilities-relay-settings',
+			SettingsPage::MENU_SLUG,
 			__( 'Activity Log', 'abilities-relay' ),
 			__( 'Activity Log', 'abilities-relay' ),
 			'manage_options',
 			self::MENU_SLUG,
-			array( __CLASS__, 'render' )
+			array( static::class, 'render' )
 		);
 	}
 
-	public static function render() {
+	public static function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
-		$rows = Abilities_Relay_Activity_Log::get_recent( 100 );
+		$rows = ActivityLog::get_recent( 100 );
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Abilities Relay — Activity Log', 'abilities-relay' ); ?></h1>
@@ -49,11 +57,11 @@ class Abilities_Relay_Activity_Page {
 					<tbody>
 					<?php foreach ( $rows as $row ) : ?>
 						<tr>
-							<td><?php echo esc_html( $row['called_at'] ); ?></td>
-							<td><?php echo esc_html( $row['user_login'] ?? $row['user_id'] ); ?></td>
-							<td><code><?php echo esc_html( $row['tool_name'] ); ?></code></td>
-							<td><code><?php echo esc_html( $row['ability_name'] ); ?></code></td>
-							<td><?php echo $row['result_ok'] ? '✓' : '✗'; ?></td>
+							<td><?php echo esc_html( (string) ( $row['called_at'] ?? '' ) ); ?></td>
+							<td><?php echo esc_html( (string) ( $row['user_login'] ?? $row['user_id'] ?? '' ) ); ?></td>
+							<td><code><?php echo esc_html( (string) ( $row['tool_name'] ?? '' ) ); ?></code></td>
+							<td><code><?php echo esc_html( (string) ( $row['ability_name'] ?? '' ) ); ?></code></td>
+							<td><?php echo ( $row['result_ok'] ?? 0 ) ? '✓' : '✗'; ?></td>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>
@@ -63,6 +71,3 @@ class Abilities_Relay_Activity_Page {
 		<?php
 	}
 }
-
-// Register the submenu alongside the settings page.
-add_action( 'admin_menu', array( 'Abilities_Relay_Activity_Page', 'register' ) );
