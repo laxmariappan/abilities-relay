@@ -134,9 +134,7 @@
 	 * @param {string} restUrl      WordPress REST root URL.
 	 */
 	async function callAbilityRest( abilityName, params, nonce, restUrl ) {
-		// TODO: verify the exact REST route when the Abilities API ships.
-		// Placeholder: wp/v2/abilities/{name}/run
-		const url = restUrl.replace( /\/$/, '' ) + '/wp/v2/abilities/' + encodeURIComponent( abilityName ) + '/run';
+		const url = restUrl.replace( /\/$/, '' ) + '/wp-abilities/v1/abilities/' + encodeURIComponent( abilityName ) + '/run';
 
 		const response = await fetch( url, {
 			method: 'POST',

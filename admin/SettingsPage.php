@@ -53,7 +53,7 @@ final class SettingsPage {
 			return;
 		}
 
-		$abilities         = function_exists( 'wp_get_registered_abilities' ) ? wp_get_registered_abilities() : array();
+		$abilities         = function_exists( 'wp_get_abilities' ) ? wp_get_abilities() : array();
 		$enabled_abilities = (array) get_option( 'abilities_relay_enabled_abilities', array() );
 		$plugin_enabled    = get_option( 'abilities_relay_enabled', '1' );
 		?>
@@ -79,7 +79,16 @@ final class SettingsPage {
 					<?php esc_html_e( 'Only Abilities marked public are listed. Uncheck to hide a tool from browser agents.', 'abilities-relay' ); ?>
 				</p>
 
-				<?php $public = array_filter( $abilities, fn( $a ) => ! empty( $a['meta']['public'] ) ); ?>
+				<?php
+				/** @var list<\WP_Ability> $public */
+				$public = array_filter(
+					$abilities,
+					function ( \WP_Ability $a ): bool {
+						$meta = $a->get_meta();
+						return ! empty( $meta['show_in_rest'] );
+					}
+				);
+				?>
 
 				<?php if ( empty( $public ) ) : ?>
 					<p><?php esc_html_e( 'No public Abilities registered yet.', 'abilities-relay' ); ?></p>
@@ -94,24 +103,26 @@ final class SettingsPage {
 							</tr>
 						</thead>
 						<tbody>
-						<?php foreach ( $public as $name => $ability ) :
+						<?php foreach ( $public as $ability ) :
+							$name        = $ability->get_name();
+							$meta        = $ability->get_meta();
+							$annotations = (array) ( $meta['annotations'] ?? array() );
 							$checked     = empty( $enabled_abilities ) || in_array( $name, $enabled_abilities, true );
-							$annotations = (array) ( $ability['meta']['annotations'] ?? array() );
 							?>
 							<tr>
 								<td>
 									<input type="checkbox"
 										name="abilities_relay_enabled_abilities[]"
-										value="<?php echo esc_attr( (string) $name ); ?>"
+										value="<?php echo esc_attr( $name ); ?>"
 										<?php checked( $checked ); ?> />
 								</td>
-								<td><code><?php echo esc_html( (string) $name ); ?></code></td>
-								<td><?php echo esc_html( (string) ( $ability['description'] ?? $ability['label'] ?? '—' ) ); ?></td>
+								<td><code><?php echo esc_html( $name ); ?></code></td>
+								<td><?php echo esc_html( $ability->get_description() ?: $ability->get_label() ?: '—' ); ?></td>
 								<td>
-									<?php if ( ! empty( $annotations['readonly'] ) ) : ?>
+									<?php if ( true === ( $annotations['readonly'] ?? null ) ) : ?>
 										<span class="abilities-relay-badge">read-only</span>
 									<?php endif; ?>
-									<?php if ( ! empty( $annotations['destructive'] ) ) : ?>
+									<?php if ( true === ( $annotations['destructive'] ?? null ) ) : ?>
 										<span class="abilities-relay-badge abilities-relay-badge--destructive">destructive</span>
 									<?php endif; ?>
 								</td>

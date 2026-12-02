@@ -1,6 +1,6 @@
 <?php
 /**
- * Builds the WebMCP tool manifest from registered Abilities.
+ * Builds the WebMCP tool manifest from registered WP_Ability objects.
  *
  * @package abilities-relay
  */
@@ -26,7 +26,7 @@ final class ManifestBuilder {
 			return array( 'tools' => array(), 'version' => Plugin::VERSION );
 		}
 
-		$abilities = self::collect_abilities();
+		$abilities = self::collect();
 		$tools     = array();
 
 		foreach ( $abilities as $ability ) {
@@ -40,7 +40,7 @@ final class ManifestBuilder {
 		 * Filters the final tool list before it is inlined into the page.
 		 *
 		 * @param list<array<string,mixed>> $tools     WebMCP tool descriptors.
-		 * @param list<array<string,mixed>> $abilities Raw Ability objects.
+		 * @param list<\WP_Ability>         $abilities Raw ability objects.
 		 */
 		$tools = (array) apply_filters( 'webmcp_adapter_abilities', $tools, $abilities );
 
@@ -51,41 +51,39 @@ final class ManifestBuilder {
 	}
 
 	/**
-	 * Returns all public, permission-passing Abilities that are not disabled
-	 * in the plugin settings.
+	 * Returns all abilities that:
+	 *   - have meta.show_in_rest = true  (the "public" gate)
+	 *   - pass check_permissions() for the current user
+	 *   - are not disabled via plugin settings
 	 *
-	 * @return list<array<string,mixed>>
+	 * @return list<\WP_Ability>
 	 */
-	private static function collect_abilities(): array {
-		// Guard: Abilities API requires WP 6.9+.
-		// TODO: verify exact function name against WP 6.9 release.
-		if ( ! function_exists( 'wp_get_registered_abilities' ) ) {
+	private static function collect(): array {
+		if ( ! function_exists( 'wp_get_abilities' ) ) {
 			return array();
 		}
 
-		/** @var array<string, array<string,mixed>> $all */
-		$all     = wp_get_registered_abilities();
+		/** @var array<string, \WP_Ability> $all */
+		$all     = wp_get_abilities();
 		$enabled = get_option( 'abilities_relay_enabled_abilities', array() );
 		$result  = array();
 
-		foreach ( $all as $name => $ability ) {
-			$ability['name'] = $name;
+		foreach ( $all as $ability ) {
+			$meta = $ability->get_meta();
 
-			// Must be explicitly public.
-			if ( empty( $ability['meta']['public'] ) ) {
+			// Must be REST-visible.
+			if ( empty( $meta['show_in_rest'] ) ) {
 				continue;
 			}
 
 			// Plugin-level on/off (empty list = all on).
-			if ( ! empty( $enabled ) && ! in_array( $name, (array) $enabled, true ) ) {
+			if ( ! empty( $enabled ) && ! in_array( $ability->get_name(), (array) $enabled, true ) ) {
 				continue;
 			}
 
-			// Permission check: same callback WordPress runs at execute time.
-			if ( isset( $ability['permission_callback'] ) && is_callable( $ability['permission_callback'] ) ) {
-				if ( ! call_user_func( $ability['permission_callback'] ) ) {
-					continue;
-				}
+			// Permission check: same method WP runs at execute time.
+			if ( ! $ability->check_permissions() ) {
+				continue;
 			}
 
 			$result[] = $ability;
@@ -95,16 +93,13 @@ final class ManifestBuilder {
 	}
 
 	/**
-	 * Map one Ability → WebMCP tool descriptor, or null to skip it.
+	 * Map one WP_Ability → WebMCP tool descriptor, or null to skip.
 	 *
-	 * @param array<string,mixed> $ability
+	 * @param \WP_Ability $ability
 	 * @return array<string,mixed>|null
 	 */
-	private static function map( array $ability ): ?array {
-		$name = (string) ( $ability['name'] ?? '' );
-		if ( '' === $name ) {
-			return null;
-		}
+	private static function map( \WP_Ability $ability ): ?array {
+		$name = $ability->get_name();
 
 		// WebMCP names allow [a-zA-Z0-9_-]. Map "/" → "__"; collapse anything else.
 		$tool_name = (string) preg_replace( '/[^a-zA-Z0-9_\-]/', '__', $name );
@@ -119,26 +114,28 @@ final class ManifestBuilder {
 		}
 		$seen[ $tool_name ] = $name;
 
+		$meta        = $ability->get_meta();
+		$annotations = (array) ( $meta['annotations'] ?? array() );
+
 		// Description: webmcp override → description → label → tool name.
+		$webmcp_meta = (array) ( $meta['webmcp'] ?? array() );
 		$description = (string) (
-			$ability['meta']['webmcp']['description']
-			?? $ability['description']
-			?? $ability['label']
+			$webmcp_meta['description']
+			?? $ability->get_description()
+			?? $ability->get_label()
 			?? $tool_name
 		);
-
-		$annotations = (array) ( $ability['meta']['annotations'] ?? array() );
 
 		$tool = array(
 			'name'        => $tool_name,
 			'description' => $description,
-			'inputSchema' => $ability['input_schema'] ?? array( 'type' => 'object', 'properties' => array() ),
-			// _meta is consumed by our browser JS; never forwarded to the agent.
+			'inputSchema' => $ability->get_input_schema() ?? array( 'type' => 'object', 'properties' => array() ),
+			// _meta consumed by browser JS; never forwarded to the agent.
 			'_meta'       => array(
 				'abilityName'   => $name,
-				'readonly'      => ! empty( $annotations['readonly'] ),
-				'destructive'   => ! empty( $annotations['destructive'] ),
-				'webmcpEnabled' => $ability['meta']['webmcp']['enabled'] ?? true,
+				'readonly'      => true === ( $annotations['readonly'] ?? null ),
+				'destructive'   => true === ( $annotations['destructive'] ?? null ),
+				'webmcpEnabled' => $webmcp_meta['enabled'] ?? true,
 			),
 		);
 
@@ -146,7 +143,7 @@ final class ManifestBuilder {
 		 * Filters a single tool's name, description, schema, or _meta.
 		 *
 		 * @param array<string,mixed> $tool    Mapped tool descriptor.
-		 * @param array<string,mixed> $ability Original Ability definition.
+		 * @param \WP_Ability         $ability Original ability object.
 		 */
 		return (array) apply_filters( 'webmcp_adapter_tool_args', $tool, $ability );
 	}
