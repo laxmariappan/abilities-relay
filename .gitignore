@@ -3,4 +3,3 @@ vendor/
 build/
 *.log
 .wp-env.override.json
-build/
