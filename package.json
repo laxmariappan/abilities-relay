@@ -1,0 +1,23 @@
+{
+  "name": "abilities-relay",
+  "version": "0.1.0",
+  "description": "Relay WordPress Abilities to browser AI agents via WebMCP.",
+  "scripts": {
+    "build": "wp-scripts build",
+    "build:check": "wp-scripts build --webpack-no-externals",
+    "dev": "wp-scripts start",
+    "lint:js": "wp-scripts lint-js",
+    "lint:css": "wp-scripts lint-style",
+    "test:e2e": "wp-scripts test-playwright",
+    "env:start": "wp-env start",
+    "env:stop": "wp-env stop",
+    "env:clean": "wp-env clean"
+  },
+  "devDependencies": {
+    "@wordpress/env": "^10.0.0",
+    "@wordpress/scripts": "^30.0.0",
+    "@wordpress/e2e-test-utils-playwright": "^0.21.0",
+    "@playwright/test": "^1.46.0"
+  },
+  "wpScripts": true
+}
