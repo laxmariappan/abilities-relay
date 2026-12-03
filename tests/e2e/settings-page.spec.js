@@ -51,5 +51,9 @@ test.describe( 'Abilities Relay settings page', () => {
 		await expect(
 			page.locator( 'input[name="abilities_relay_enabled_abilities[]"]' ).first()
 		).not.toBeChecked();
+
+		await first.check();
+		await page.click( 'input[type="submit"]' );
+		await page.waitForLoadState( 'networkidle' );
 	} );
 } );

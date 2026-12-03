@@ -44,6 +44,7 @@ final class Plugin {
 		add_action( 'admin_menu', array( Admin\SettingsPage::class, 'register' ) );
 		add_action( 'admin_menu', array( Admin\ActivityPage::class, 'register' ) );
 		add_action( 'admin_init', array( Admin\SettingsPage::class, 'init_settings' ) );
+		add_filter( 'rest_request_after_callbacks', array( ActivityLog::class, 'capture' ), 10, 3 );
 
 		register_activation_hook(
 			dirname( self::DIR ) . '/abilities-relay.php',
@@ -80,6 +81,13 @@ final class Plugin {
 			$asset['dependencies'],
 			$asset['version'],
 			true
+		);
+
+		wp_enqueue_style(
+			'abilities-relay',
+			plugin_dir_url( dirname( self::DIR ) . '/abilities-relay.php' ) . 'build/index.css',
+			array(),
+			$asset['version']
 		);
 
 		wp_localize_script(

@@ -28,9 +28,10 @@ final class ManifestBuilder {
 
 		$abilities = self::collect();
 		$tools     = array();
+		$seen      = array();
 
 		foreach ( $abilities as $ability ) {
-			$tool = self::map( $ability );
+			$tool = self::map( $ability, $seen );
 			if ( null !== $tool ) {
 				$tools[] = $tool;
 			}
@@ -64,8 +65,9 @@ final class ManifestBuilder {
 		}
 
 		/** @var array<string, \WP_Ability> $all */
-		$all     = wp_get_abilities();
-		$enabled = get_option( 'abilities_relay_enabled_abilities', array() );
+		$all = wp_get_abilities();
+		// Unset means never saved: allow all. A saved list, even empty, is exact.
+		$enabled = get_option( 'abilities_relay_enabled_abilities', false );
 		$result  = array();
 
 		foreach ( $all as $ability ) {
@@ -76,13 +78,15 @@ final class ManifestBuilder {
 				continue;
 			}
 
-			// Plugin-level on/off (empty list = all on).
-			if ( ! empty( $enabled ) && ! in_array( $ability->get_name(), (array) $enabled, true ) ) {
+			// Per-Ability toggle from the settings page.
+			if ( is_array( $enabled ) && ! in_array( $ability->get_name(), $enabled, true ) ) {
 				continue;
 			}
 
 			// Permission check: same method WP runs at execute time.
-			if ( ! $ability->check_permissions() ) {
+			$allowed = $ability->check_permissions();
+
+			if ( $allowed instanceof \WP_Error || ! $allowed ) {
 				continue;
 			}
 
@@ -95,24 +99,24 @@ final class ManifestBuilder {
 	/**
 	 * Map one WP_Ability → WebMCP tool descriptor, or null to skip.
 	 *
-	 * @param \WP_Ability $ability
+	 * @param \WP_Ability         $ability Ability to map.
+	 * @param array<string, bool> $seen    Tool names already used in this build.
 	 * @return array<string,mixed>|null
 	 */
-	private static function map( \WP_Ability $ability ): ?array {
+	private static function map( \WP_Ability $ability, array &$seen ): ?array {
 		$name = $ability->get_name();
 
 		// WebMCP names allow [a-zA-Z0-9_-]. Map "/" → "__"; collapse anything else.
 		$tool_name = (string) preg_replace( '/[^a-zA-Z0-9_\-]/', '__', $name );
 
 		// Collision guard: append an integer suffix.
-		static $seen = array();
 		$base = $tool_name;
 		$i    = 1;
-		while ( isset( $seen[ $tool_name ] ) && $seen[ $tool_name ] !== $name ) {
+		while ( isset( $seen[ $tool_name ] ) ) {
 			$tool_name = $base . '__' . $i;
 			++$i;
 		}
-		$seen[ $tool_name ] = $name;
+		$seen[ $tool_name ] = true;
 
 		$meta        = $ability->get_meta();
 		$annotations = (array) ( $meta['annotations'] ?? array() );
@@ -126,16 +130,23 @@ final class ManifestBuilder {
 			?? $tool_name
 		);
 
+		$schema = (array) $ability->get_input_schema();
+
+		// An object schema with no default rejects a missing input, so send {}.
+		$send_empty_object = 'object' === ( $schema['type'] ?? null ) && ! array_key_exists( 'default', $schema );
+
 		$tool = array(
 			'name'        => $tool_name,
 			'description' => $description,
-			'inputSchema' => $ability->get_input_schema() ?? array( 'type' => 'object', 'properties' => array() ),
-			// _meta consumed by browser JS; never forwarded to the agent.
+			'inputSchema' => self::json_schema( $schema ),
+			// Not passed to registerTool(), but visible to any script on the page.
 			'_meta'       => array(
-				'abilityName'   => $name,
-				'readonly'      => true === ( $annotations['readonly'] ?? null ),
-				'destructive'   => true === ( $annotations['destructive'] ?? null ),
-				'webmcpEnabled' => $webmcp_meta['enabled'] ?? true,
+				'abilityName'     => $name,
+				'method'          => self::run_method( $annotations ),
+				'sendEmptyObject' => $send_empty_object,
+				'readonly'        => true === ( $annotations['readonly'] ?? null ),
+				'destructive'     => true === ( $annotations['destructive'] ?? null ),
+				'webmcpEnabled'   => $webmcp_meta['enabled'] ?? true,
 			),
 		);
 
@@ -146,5 +157,49 @@ final class ManifestBuilder {
 		 * @param \WP_Ability         $ability Original ability object.
 		 */
 		return (array) apply_filters( 'webmcp_adapter_tool_args', $tool, $ability );
+	}
+
+	/**
+	 * HTTP method the core run endpoint expects. Mirrors
+	 * WP_REST_Abilities_V1_Run_Controller::validate_request_method().
+	 *
+	 * @param array $annotations Ability annotations.
+	 * @return string
+	 */
+	private static function run_method( array $annotations ): string {
+		if ( ! empty( $annotations['readonly'] ) ) {
+			return 'GET';
+		}
+
+		if ( ! empty( $annotations['destructive'] ) && ! empty( $annotations['idempotent'] ) ) {
+			return 'DELETE';
+		}
+
+		return 'POST';
+	}
+
+	/**
+	 * Make sure empty PHP arrays that mean "object" encode as {} rather than [].
+	 *
+	 * @param array $schema Ability input schema.
+	 * @return array
+	 */
+	private static function json_schema( array $schema ): array {
+		if ( empty( $schema ) ) {
+			$schema = array(
+				'type'       => 'object',
+				'properties' => array(),
+			);
+		}
+
+		if ( 'object' === ( $schema['type'] ?? null ) ) {
+			foreach ( array( 'properties', 'default' ) as $key ) {
+				if ( isset( $schema[ $key ] ) && array() === $schema[ $key ] ) {
+					$schema[ $key ] = new \stdClass();
+				}
+			}
+		}
+
+		return $schema;
 	}
 }

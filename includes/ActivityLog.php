@@ -42,6 +42,33 @@ final class ActivityLog {
 		dbDelta( $sql );
 	}
 
+	/**
+	 * Record core Ability runs that the relay script made. Filters
+	 * rest_request_after_callbacks, so permission and validation failures count too.
+	 *
+	 * @param mixed            $response Result or WP_Error.
+	 * @param array            $handler  Route handler.
+	 * @param \WP_REST_Request $request  Request.
+	 * @return mixed The response, unchanged.
+	 */
+	public static function capture( $response, $handler, $request ) {
+		$tool = (string) $request->get_header( 'X-Abilities-Relay' );
+
+		if ( '' === $tool || ! is_user_logged_in() ) {
+			return $response;
+		}
+
+		if ( ! preg_match( '#^/wp-abilities/v1/abilities/(.+?)/run$#', $request->get_route(), $matches ) ) {
+			return $response;
+		}
+
+		$failed = is_wp_error( $response ) || ( $response instanceof \WP_REST_Response && $response->is_error() );
+
+		self::record( $tool, $matches[1], ! $failed );
+
+		return $response;
+	}
+
 	public static function record( string $tool_name, string $ability_name, bool $result_ok = true ): void {
 		global $wpdb;
 

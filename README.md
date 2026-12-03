@@ -15,23 +15,25 @@ Exposes every public, permission-checked Ability registered on a WordPress site 
 
 ## Demo
 
-<video src="https://github.com/laxmariappan/abilities-relay/releases/download/v0.1.0-alpha/abilities-relay-demo.mp4" controls width="100%"></video>
+[![Abilities Relay explainer (animated; click for the MP4)](docs/demo.gif)](https://github.com/laxmariappan/abilities-relay/releases/download/v0.1.0-alpha/abilities-relay-demo.mp4)
+
+The video is an illustration, not a screen recording: the ability names and screens in it are simplified.
 
 ---
 
 ## How it works
 
 ```
-WP Ability ──► REST Route ──► Browser ──► AI Agent Tool
-(show_in_rest)  /wp-abilities/  navigator.   registerTool()
-                v1/             modelContext
+WP Ability ──► manifest ──► WebMCP tool ──► core Abilities REST run endpoint
+(show_in_rest)  (inlined     registerTool()   /wp-abilities/v1/abilities/{name}/run
+                 by PHP)
 ```
 
 1. On each `wp-admin` page load the plugin collects public Abilities the current user may run.
-2. If `navigator.modelContext` exists, it registers one WebMCP tool per Ability.
-3. When an agent calls a **write** tool, a confirm card appears — the user clicks Approve.
-4. The JS calls the Abilities REST run endpoint (same-origin, nonce-authenticated).
-5. WordPress re-checks permissions, validates input, runs the Ability.
+2. If `document.modelContext` (or the older `navigator.modelContext`) exists, it registers one WebMCP tool per Ability.
+3. When an agent calls any tool that is not read-only, a confirm card appears. Page scripts have no hook to skip it.
+4. The script calls the core Abilities REST run endpoint (same-origin, nonce-authenticated).
+5. WordPress re-checks permissions, validates input, and runs the Ability.
 
 **Zero glue code for plugin authors.** Same WordPress permission model. Human confirm before writes.
 
@@ -41,16 +43,24 @@ WP Ability ──► REST Route ──► Browser ──► AI Agent Tool
 
 - WordPress 6.9+ (Abilities API)
 - PHP 7.4+
-- Chrome with WebMCP origin trial enabled
+- Chrome with WebMCP enabled
 
 ---
 
 ## Installation
 
-1. Download or clone this repo into `wp-content/plugins/abilities-relay`
-2. Activate the plugin in **Plugins → Installed Plugins**
-3. Go to **Settings → Abilities Relay** and toggle Enable
-4. Open Chrome with WebMCP enabled — your site's public Abilities are now registered as AI tools
+The built script is not committed, so build it first:
+
+```bash
+git clone https://github.com/laxmariappan/abilities-relay.git
+cd abilities-relay
+npm install
+npm run plugin-zip
+```
+
+1. Upload `abilities-relay.zip` in **Plugins → Add New → Upload Plugin** and activate it.
+2. The relay is on by default. Choose which Abilities to expose under **Settings → Abilities Relay**.
+3. Open `wp-admin` in Chrome with WebMCP enabled.
 
 ---
 
@@ -75,13 +85,15 @@ npm run env:stop
 ```bash
 composer install
 ./vendor/bin/phpunit --testsuite unit
+npm run test:e2e   # needs the wp-env site running
 ```
+
+`.wp-env.json` maps `tests/e2e/mu-plugins` into the dev site, which adds `relay-test/*` fixture Abilities there.
 
 ### Lint
 
 ```bash
-npm run lint
-npm run format
+./vendor/bin/phpcs
 ```
 
 ---
@@ -90,29 +102,36 @@ npm run format
 
 | Setting | Description |
 |---|---|
-| Enable WebMCP | Registers Abilities as WebMCP tools on `wp-admin` pages |
-| Allowed Abilities | Which `show_in_rest: true` Abilities to expose (default: all) |
+| Enable relay | Registers Abilities as WebMCP tools on `wp-admin` pages (default: on) |
+| Public Abilities | Which `show_in_rest` Abilities to expose. All are exposed until you first save; after that only the checked ones, so new Abilities start unchecked |
 
 ---
 
 ## REST API
 
-| Method | Route | Description |
-|---|---|---|
-| `GET` | `/wp-abilities/v1/abilities` | List exposed Abilities as tool descriptors |
-| `GET` | `/wp-abilities/v1/abilities/{name}/run` | Run a read-only Ability |
-| `POST` | `/wp-abilities/v1/abilities/{name}/run` | Run a write Ability (requires human confirm) |
+The plugin adds no routes. It calls the core run endpoint, choosing the method from the Ability's annotations:
 
-All routes require a valid nonce. Permissions are re-checked server-side on every call.
+| Annotations | Method | Input |
+|---|---|---|
+| `readonly` | `GET` | `input[...]` query parameters |
+| `destructive` and `idempotent` | `DELETE` | `input[...]` query parameters |
+| anything else | `POST` | JSON body `{"input": ...}` |
+
+---
+
+## Activity log
+
+**Settings → Relay Activity Log** shows the last 100 runs made by the relay script, including failed ones. Calls cancelled at the confirm card never reach the server and are not logged. Runs are identified by a request header, so this is a usage log, not a security audit trail.
 
 ---
 
 ## Security
 
-- Write operations require an explicit human confirm card before the REST call is made.
-- Server always re-validates permissions via `WP_Ability::check_permissions()`.
-- Only Abilities with `meta['show_in_rest'] = true` are exposed.
-- Nonce-authenticated, same-origin only.
+- Every tool that is not read-only (and any marked destructive) waits for the confirm card.
+- Read-only status comes from the Ability's own `annotations.readonly`.
+- WordPress checks the user's permission on every run.
+- Only Abilities with `meta['show_in_rest']` are exposed.
+- The confirm card and the Ability checkboxes limit what the relay does. They are not a security boundary: any script running in your `wp-admin` session, or an agent that can click the page, can still act with your permissions.
 
 ---
 

@@ -42,7 +42,7 @@ class ManifestBuilderTest extends TestCase {
 
 	public function test_build_returns_empty_tools_when_abilities_api_absent(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
-		Functions\when( 'get_option' )->justReturn( array() );
+		Functions\when( 'get_option' )->justReturn( false );
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 		// wp_get_abilities NOT defined — simulates pre-6.9 WordPress.
 
@@ -64,7 +64,7 @@ class ManifestBuilderTest extends TestCase {
 
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		Functions\when( 'wp_get_abilities' )->justReturn( array( 'core/get-site-info' => $ability ) );
-		Functions\when( 'get_option' )->justReturn( array() );
+		Functions\when( 'get_option' )->justReturn( false );
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 
 		$result = ManifestBuilder::build();
@@ -85,7 +85,7 @@ class ManifestBuilderTest extends TestCase {
 
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		Functions\when( 'wp_get_abilities' )->justReturn( array( 'core/get-user-info' => $ability ) );
-		Functions\when( 'get_option' )->justReturn( array() );
+		Functions\when( 'get_option' )->justReturn( false );
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 
 		$result = ManifestBuilder::build();
@@ -102,7 +102,7 @@ class ManifestBuilderTest extends TestCase {
 
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		Functions\when( 'wp_get_abilities' )->justReturn( array( 'core/get-site-info' => $ability ) );
-		Functions\when( 'get_option' )->justReturn( array() );
+		Functions\when( 'get_option' )->justReturn( false );
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 
 		$result = ManifestBuilder::build();
@@ -141,7 +141,7 @@ class ManifestBuilderTest extends TestCase {
 
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		Functions\when( 'wp_get_abilities' )->justReturn( array( 'myplugin/create-invoice' => $ability ) );
-		Functions\when( 'get_option' )->justReturn( array() );
+		Functions\when( 'get_option' )->justReturn( false );
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 
 		$result = ManifestBuilder::build();
@@ -170,7 +170,77 @@ class ManifestBuilderTest extends TestCase {
 	 * @param bool    $permissions_pass
 	 * @return \WP_Ability&\PHPUnit\Framework\MockObject\MockObject
 	 */
-	private function make_ability( string $name, array $meta, bool $permissions_pass ): \WP_Ability {
+	public function test_saved_empty_list_exposes_nothing(): void {
+		$ability = $this->make_ability( 'core/get-site-info', array( 'show_in_rest' => true ), true );
+
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'wp_get_abilities' )->justReturn( array( $ability ) );
+		Functions\when( 'get_option' )->justReturn( array() );
+		Functions\when( 'apply_filters' )->returnArg( 2 );
+
+		$this->assertSame( array(), ManifestBuilder::build()['tools'] );
+	}
+
+	public function test_permission_wp_error_excludes_ability(): void {
+		if ( ! class_exists( 'WP_Error' ) ) {
+			eval( 'class WP_Error {}' );
+		}
+
+		$ability = $this->make_ability( 'myplugin/denied', array( 'show_in_rest' => true ), new \WP_Error() );
+
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'wp_get_abilities' )->justReturn( array( $ability ) );
+		Functions\when( 'get_option' )->justReturn( false );
+		Functions\when( 'apply_filters' )->returnArg( 2 );
+
+		$this->assertSame( array(), ManifestBuilder::build()['tools'] );
+	}
+
+	/**
+	 * @dataProvider method_provider
+	 */
+	public function test_run_method_follows_annotations( array $annotations, string $expected ): void {
+		$ability = $this->make_ability(
+			'myplugin/thing',
+			array( 'show_in_rest' => true, 'annotations' => $annotations ),
+			true
+		);
+
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'wp_get_abilities' )->justReturn( array( $ability ) );
+		Functions\when( 'get_option' )->justReturn( false );
+		Functions\when( 'apply_filters' )->returnArg( 2 );
+
+		$this->assertSame( $expected, ManifestBuilder::build()['tools'][0]['_meta']['method'] );
+	}
+
+	public static function method_provider(): array {
+		return array(
+			'readonly'                   => array( array( 'readonly' => true ), 'GET' ),
+			'destructive and idempotent' => array( array( 'destructive' => true, 'idempotent' => true ), 'DELETE' ),
+			'destructive only'           => array( array( 'destructive' => true ), 'POST' ),
+			'none'                       => array( array(), 'POST' ),
+		);
+	}
+
+	public function test_colliding_tool_names_are_stable_across_builds(): void {
+		$abilities = array(
+			$this->make_ability( 'a/b', array( 'show_in_rest' => true ), true ),
+			$this->make_ability( 'a__b', array( 'show_in_rest' => true ), true ),
+		);
+
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'wp_get_abilities' )->justReturn( $abilities );
+		Functions\when( 'get_option' )->justReturn( false );
+		Functions\when( 'apply_filters' )->returnArg( 2 );
+
+		$first = array_column( ManifestBuilder::build()['tools'], 'name' );
+
+		$this->assertSame( array( 'a__b', 'a__b__1' ), $first );
+		$this->assertSame( $first, array_column( ManifestBuilder::build()['tools'], 'name' ) );
+	}
+
+	private function make_ability( string $name, array $meta, $permissions ): \WP_Ability {
 		// If WP_Ability doesn't exist in this test environment, create a stub.
 		if ( ! class_exists( 'WP_Ability' ) ) {
 			eval( 'class WP_Ability {}' );
@@ -186,7 +256,7 @@ class ManifestBuilderTest extends TestCase {
 		$mock->method( 'get_description' )->willReturn( 'Test description.' );
 		$mock->method( 'get_label' )->willReturn( 'Test Label' );
 		$mock->method( 'get_input_schema' )->willReturn( array( 'type' => 'object', 'properties' => array() ) );
-		$mock->method( 'check_permissions' )->willReturn( $permissions_pass );
+		$mock->method( 'check_permissions' )->willReturn( $permissions );
 
 		return $mock;
 	}

@@ -18,10 +18,9 @@ final class ActivityPage {
 	public const MENU_SLUG = 'abilities-relay-activity';
 
 	public static function register(): void {
-		add_submenu_page(
-			SettingsPage::MENU_SLUG,
+		add_options_page(
 			__( 'Activity Log', 'abilities-relay' ),
-			__( 'Activity Log', 'abilities-relay' ),
+			__( 'Relay Activity Log', 'abilities-relay' ),
 			'manage_options',
 			self::MENU_SLUG,
 			array( static::class, 'render' )

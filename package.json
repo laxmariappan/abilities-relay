@@ -11,7 +11,8 @@
     "test:e2e": "wp-scripts test-playwright",
     "env:start": "wp-env start",
     "env:stop": "wp-env stop",
-    "env:clean": "wp-env clean"
+    "env:clean": "wp-env clean",
+    "plugin-zip": "wp-scripts build && wp-scripts plugin-zip"
   },
   "devDependencies": {
     "@wordpress/env": "^10.0.0",
@@ -19,5 +20,13 @@
     "@wordpress/e2e-test-utils-playwright": "^0.21.0",
     "@playwright/test": "^1.46.0"
   },
-  "wpScripts": true
+  "wpScripts": true,
+  "files": [
+    "abilities-relay.php",
+    "admin",
+    "includes",
+    "build",
+    "LICENSE",
+    "README.md"
+  ]
 }

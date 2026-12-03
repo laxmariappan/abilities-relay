@@ -39,9 +39,14 @@ final class SettingsPage {
 
 	/**
 	 * @param mixed $value
-	 * @return list<string>
+	 * @return list<string>|false False keeps the option unset.
 	 */
-	public static function sanitize_ability_list( $value ): array {
+	public static function sanitize_ability_list( $value ) {
+		// options.php passes null both when every box is unchecked and when no list was shown.
+		if ( null === $value && empty( $_POST['abilities_relay_list_shown'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- options.php verified it.
+			return get_option( 'abilities_relay_enabled_abilities', false );
+		}
+
 		if ( ! is_array( $value ) ) {
 			return array();
 		}
@@ -54,7 +59,7 @@ final class SettingsPage {
 		}
 
 		$abilities         = function_exists( 'wp_get_abilities' ) ? wp_get_abilities() : array();
-		$enabled_abilities = (array) get_option( 'abilities_relay_enabled_abilities', array() );
+		$enabled_abilities = get_option( 'abilities_relay_enabled_abilities', false );
 		$plugin_enabled    = get_option( 'abilities_relay_enabled', '1' );
 		?>
 		<div class="wrap">
@@ -93,6 +98,7 @@ final class SettingsPage {
 				<?php if ( empty( $public ) ) : ?>
 					<p><?php esc_html_e( 'No public Abilities registered yet.', 'abilities-relay' ); ?></p>
 				<?php else : ?>
+					<input type="hidden" name="abilities_relay_list_shown" value="1" />
 					<table class="widefat striped">
 						<thead>
 							<tr>
@@ -107,7 +113,7 @@ final class SettingsPage {
 							$name        = $ability->get_name();
 							$meta        = $ability->get_meta();
 							$annotations = (array) ( $meta['annotations'] ?? array() );
-							$checked     = empty( $enabled_abilities ) || in_array( $name, $enabled_abilities, true );
+							$checked     = ! is_array( $enabled_abilities ) || in_array( $name, $enabled_abilities, true );
 							?>
 							<tr>
 								<td>
