@@ -1,0 +1,150 @@
+<template>
+<style>
+  #root {
+    position: absolute;
+    inset: 0;
+    background: #FFFFFF;
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden;
+  }
+
+  /* Single full-frame stage — the one .clip */
+  #s5-stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* Main title */
+  #s5-main-title {
+    font-size: 80px;
+    font-weight: 700;
+    color: #1D2327;
+    letter-spacing: -0.02em;
+    line-height: 1.0;
+    margin-bottom: 24px;
+    opacity: 0;
+  }
+  #s5-main-title .accent { color: #2271B3; }
+
+  /* Subline */
+  #s5-subline {
+    font-size: 32px;
+    font-weight: 400;
+    color: #646970;
+    letter-spacing: -0.01em;
+    margin-bottom: 64px;
+    opacity: 0;
+  }
+
+  /* Divider */
+  #s5-divider {
+    width: 60px;
+    height: 3px;
+    background: #2271B3;
+    border-radius: 2px;
+    margin-bottom: 48px;
+    transform-origin: left center;
+  }
+
+  /* End card */
+  #s5-endcard {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    opacity: 0;
+  }
+
+  #s5-monogram {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: #2271B3;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff;
+    font-size: 28px; font-weight: 700;
+    margin-bottom: 20px;
+    letter-spacing: -1px;
+  }
+
+  #s5-name {
+    font-size: 26px;
+    font-weight: 600;
+    color: #1D2327;
+    margin-bottom: 10px;
+  }
+
+  #s5-url {
+    font-size: 18px;
+    color: #2271B3;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  #s5-tagline {
+    font-size: 16px;
+    color: #a7aaad;
+    margin-top: 20px;
+    letter-spacing: 0.5px;
+  }
+</style>
+
+<div id="root" data-composition-id="s5" data-width="1920" data-height="1080">
+  <div id="s5-stage" class="clip" data-start="0" data-duration="8" data-track-index="1">
+
+    <div id="s5-main-title">
+      Abilities <span class="accent">Relay</span>.
+    </div>
+
+    <div id="s5-subline">Install. Enable. Done.</div>
+
+    <div id="s5-divider"></div>
+
+    <div id="s5-endcard">
+      <div id="s5-monogram">AR</div>
+      <div id="s5-name">Abilities Relay</div>
+      <div id="s5-url">github.com/laxmariappan/abilities-relay</div>
+      <div id="s5-tagline">Zero glue code · Same WordPress permissions</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const tl = gsap.timeline({ paused: true });
+
+  // Main title blurs in
+  tl.fromTo("#s5-main-title",
+    { opacity: 0, filter: "blur(8px)" },
+    { opacity: 1, filter: "blur(0px)", duration: 0.35, ease: "power4.out" },
+    0.2
+  );
+
+  // Subline blurs in
+  tl.fromTo("#s5-subline",
+    { opacity: 0, filter: "blur(6px)" },
+    { opacity: 1, filter: "blur(0px)", duration: 0.3, ease: "power4.out" },
+    0.9
+  );
+
+  // Divider scales in from left (initial scaleX set by GSAP, not CSS)
+  tl.fromTo("#s5-divider",
+    { scaleX: 0 },
+    { scaleX: 1, duration: 0.3, ease: "power2.out", transformOrigin: "left center" },
+    1.6
+  );
+
+  // End card drops in
+  tl.fromTo("#s5-endcard",
+    { y: -40, opacity: 0 },
+    { y: 0, opacity: 1, duration: 0.4, ease: "power4.out" },
+    2.2
+  );
+
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s5"] = tl;
+</script>
+</template>

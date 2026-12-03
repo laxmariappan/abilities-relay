@@ -1,0 +1,166 @@
+<template>
+<style>
+  #root {
+    position: absolute;
+    inset: 0;
+    background: #FFFFFF;
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden;
+  }
+
+  /* Full-frame stage — the one .clip for this scene */
+  #s2-stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 56px;
+  }
+
+  /* Title row */
+  #s2-title-wrap { text-align: center; opacity: 0; }
+  #s2-title { font-size: 48px; font-weight: 700; color: #1D2327; letter-spacing: -0.01em; line-height: 1.1; }
+  #s2-subtitle { font-size: 22px; color: #646970; margin-top: 10px; font-weight: 400; }
+
+  /* Diagram row */
+  #s2-diagram-row { display: flex; align-items: center; }
+
+  .s2-node {
+    width: 200px; height: 72px;
+    background: #2271B3; border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; gap: 4px; opacity: 0; flex-shrink: 0;
+  }
+  .s2-node-label { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+  .s2-node-sub { font-size: 12px; color: rgba(255,255,255,0.75); font-weight: 400; }
+
+  .s2-arrow {
+    width: 100px; height: 72px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: visible; opacity: 0; flex-shrink: 0;
+  }
+  .s2-arrow-line {
+    position: absolute; left: 0; right: 12px; top: 50%;
+    height: 2px; background: #2271B3;
+    transform: scaleX(0); transform-origin: left center;
+  }
+  .s2-arrow-head {
+    position: absolute; right: 0; top: 50%;
+    transform: translateY(-50%);
+    width: 0; height: 0;
+    border-top: 7px solid transparent;
+    border-bottom: 7px solid transparent;
+    border-left: 10px solid #2271B3;
+    opacity: 0;
+  }
+
+  /* Step labels */
+  #s2-step-labels { display: flex; gap: 0; opacity: 0; margin-top: -32px; }
+  .s2-step-label { width: 200px; text-align: center; font-size: 13px; color: #646970; padding-top: 10px; }
+  .s2-arrow-spacer { width: 100px; }
+</style>
+
+<div id="root" data-composition-id="s2" data-width="1920" data-height="1080">
+  <div id="s2-stage" class="clip" data-start="0" data-duration="5" data-track-index="1">
+
+    <div id="s2-title-wrap">
+      <div id="s2-title">How it works</div>
+      <div id="s2-subtitle">Every WordPress Ability becomes a browser AI tool</div>
+    </div>
+
+    <div id="s2-diagram-row">
+      <div id="s2-node1" class="s2-node">
+        <div class="s2-node-label">WP Ability</div>
+        <div class="s2-node-sub">show_in_rest: true</div>
+      </div>
+      <div id="s2-arrow1" class="s2-arrow">
+        <div class="s2-arrow-line" id="s2-aline1"></div>
+        <div class="s2-arrow-head" id="s2-ahead1"></div>
+      </div>
+      <div id="s2-node2" class="s2-node">
+        <div class="s2-node-label">REST Route</div>
+        <div class="s2-node-sub">/wp-abilities/v1/</div>
+      </div>
+      <div id="s2-arrow2" class="s2-arrow">
+        <div class="s2-arrow-line" id="s2-aline2"></div>
+        <div class="s2-arrow-head" id="s2-ahead2"></div>
+      </div>
+      <div id="s2-node3" class="s2-node">
+        <div class="s2-node-label">Browser</div>
+        <div class="s2-node-sub">navigator.modelContext</div>
+      </div>
+      <div id="s2-arrow3" class="s2-arrow">
+        <div class="s2-arrow-line" id="s2-aline3"></div>
+        <div class="s2-arrow-head" id="s2-ahead3"></div>
+      </div>
+      <div id="s2-node4" class="s2-node">
+        <div class="s2-node-label">AI Agent Tool</div>
+        <div class="s2-node-sub">registerTool()</div>
+      </div>
+    </div>
+
+    <div id="s2-step-labels">
+      <div class="s2-step-label">Registered<br>in WordPress</div>
+      <div class="s2-arrow-spacer"></div>
+      <div class="s2-step-label">Served by<br>Abilities Relay</div>
+      <div class="s2-arrow-spacer"></div>
+      <div class="s2-step-label">Fetched by<br>browser script</div>
+      <div class="s2-arrow-spacer"></div>
+      <div class="s2-step-label">Used by<br>AI agent</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const tl = gsap.timeline({ paused: true });
+
+  // Title blurs in
+  tl.fromTo("#s2-title-wrap",
+    { opacity: 0, filter: "blur(6px)" },
+    { opacity: 1, filter: "blur(0px)", duration: 0.3, ease: "power4.out" },
+    0.2
+  );
+
+  // Nodes appear with stagger
+  ["#s2-node1","#s2-node2","#s2-node3","#s2-node4"].forEach((id, i) => {
+    tl.fromTo(id,
+      { y: 24, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.4, ease: "power4.out" },
+      0.5 + i * 0.15
+    );
+  });
+
+  // Arrows: line scales in, then arrowhead pops
+  [[1],[2],[3]].forEach((_, i) => {
+    const n = i + 1;
+    const baseT = 0.8 + i * 0.15;
+    tl.fromTo(`#s2-arrow${n}`, { opacity: 1 }, { opacity: 1, duration: 0.01 }, baseT - 0.01);
+    tl.fromTo(`#s2-aline${n}`,
+      { scaleX: 0 },
+      { scaleX: 1, duration: 0.25, ease: "power2.out" },
+      baseT
+    );
+    tl.fromTo(`#s2-ahead${n}`,
+      { opacity: 0 },
+      { opacity: 1, duration: 0.1, ease: "power2.out" },
+      baseT + 0.2
+    );
+  });
+
+  // Step labels fade in
+  tl.fromTo("#s2-step-labels",
+    { opacity: 0 },
+    { opacity: 1, duration: 0.3, ease: "power2.out" },
+    2.0
+  );
+
+  // Exit blur
+  tl.to("#s2-stage", { opacity: 0, filter: "blur(8px)", duration: 0.25, ease: "power3.in" }, 4.65);
+
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s2"] = tl;
+</script>
+</template>
