@@ -15,7 +15,7 @@ Exposes every public, permission-checked Ability registered on a WordPress site 
 
 ## Demo
 
-https://github.com/laxmariappan/abilities-relay/assets/video/abilities-relay-demo.mp4
+<video src="https://github.com/laxmariappan/abilities-relay/releases/download/v0.1.0-alpha/abilities-relay-demo.mp4" controls width="100%"></video>
 
 ---
 
