@@ -11,20 +11,29 @@ namespace Abilities_Relay\Admin;
 
 defined( 'ABSPATH' ) || exit();
 
+/**
+ * Settings screen under Settings > Abilities Relay.
+ */
 final class SettingsPage {
 
 	public const MENU_SLUG = 'abilities-relay-settings';
 
+	/**
+	 * Add the menu entry.
+	 */
 	public static function register(): void {
 		add_options_page(
 			__( 'Abilities Relay', 'abilities-relay' ),
 			__( 'Abilities Relay', 'abilities-relay' ),
 			'manage_options',
 			self::MENU_SLUG,
-			array( static::class, 'render' )
+			array( self::class, 'render' )
 		);
 	}
 
+	/**
+	 * Register the plugin options.
+	 */
 	public static function init_settings(): void {
 		register_setting( 'abilities_relay', 'abilities_relay_enabled' );
 		register_setting(
@@ -32,13 +41,15 @@ final class SettingsPage {
 			'abilities_relay_enabled_abilities',
 			array(
 				'type'              => 'array',
-				'sanitize_callback' => array( static::class, 'sanitize_ability_list' ),
+				'sanitize_callback' => array( self::class, 'sanitize_ability_list' ),
 			)
 		);
 	}
 
 	/**
-	 * @param mixed $value
+	 * Sanitize the list of exposed Abilities.
+	 *
+	 * @param mixed $value Submitted value.
 	 * @return list<string>|false False keeps the option unset.
 	 */
 	public static function sanitize_ability_list( $value ) {
@@ -53,6 +64,9 @@ final class SettingsPage {
 		return array_map( 'sanitize_text_field', $value );
 	}
 
+	/**
+	 * Print the settings screen.
+	 */
 	public static function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -85,8 +99,12 @@ final class SettingsPage {
 				</p>
 
 				<?php
-				/** @var list<\WP_Ability> $public */
-				$public = array_filter(
+				/**
+				 * Abilities visible over REST.
+				 *
+				 * @var list<\WP_Ability> $public_abilities
+				 */
+				$public_abilities = array_filter(
 					$abilities,
 					function ( \WP_Ability $a ): bool {
 						$meta = $a->get_meta();
@@ -95,7 +113,7 @@ final class SettingsPage {
 				);
 				?>
 
-				<?php if ( empty( $public ) ) : ?>
+				<?php if ( empty( $public_abilities ) ) : ?>
 					<p><?php esc_html_e( 'No public Abilities registered yet.', 'abilities-relay' ); ?></p>
 				<?php else : ?>
 					<input type="hidden" name="abilities_relay_list_shown" value="1" />
@@ -109,11 +127,17 @@ final class SettingsPage {
 							</tr>
 						</thead>
 						<tbody>
-						<?php foreach ( $public as $ability ) :
+						<?php
+						foreach ( $public_abilities as $ability ) :
 							$name        = $ability->get_name();
 							$meta        = $ability->get_meta();
 							$annotations = (array) ( $meta['annotations'] ?? array() );
 							$checked     = ! is_array( $enabled_abilities ) || in_array( $name, $enabled_abilities, true );
+							$summary     = $ability->get_description();
+
+							if ( '' === $summary ) {
+								$summary = '' !== $ability->get_label() ? $ability->get_label() : '—';
+							}
 							?>
 							<tr>
 								<td>
@@ -123,7 +147,7 @@ final class SettingsPage {
 										<?php checked( $checked ); ?> />
 								</td>
 								<td><code><?php echo esc_html( $name ); ?></code></td>
-								<td><?php echo esc_html( $ability->get_description() ?: $ability->get_label() ?: '—' ); ?></td>
+								<td><?php echo esc_html( $summary ); ?></td>
 								<td>
 									<?php if ( true === ( $annotations['readonly'] ?? null ) ) : ?>
 										<span class="abilities-relay-badge">read-only</span>

@@ -11,6 +11,9 @@ namespace Abilities_Relay;
 
 defined( 'ABSPATH' ) || exit();
 
+/**
+ * Loads plugin classes.
+ */
 final class Autoloader {
 
 	private const NAMESPACE_PREFIX = 'Abilities_Relay\\';
@@ -24,7 +27,7 @@ final class Autoloader {
 			return false;
 		}
 
-		spl_autoload_register( array( static::class, 'load' ) );
+		spl_autoload_register( array( self::class, 'load' ) );
 		return true;
 	}
 
@@ -33,13 +36,15 @@ final class Autoloader {
 	 *
 	 * Namespace  Abilities_Relay\Admin\*  → <plugin>/admin/
 	 * Everything else                     → <plugin>/includes/
+	 *
+	 * @param string $class_name Fully qualified class name.
 	 */
-	public static function load( string $class ): void {
-		if ( 0 !== strpos( $class, self::NAMESPACE_PREFIX ) ) {
+	public static function load( string $class_name ): void {
+		if ( 0 !== strpos( $class_name, self::NAMESPACE_PREFIX ) ) {
 			return;
 		}
 
-		$relative = substr( $class, strlen( self::NAMESPACE_PREFIX ) );
+		$relative = substr( $class_name, strlen( self::NAMESPACE_PREFIX ) );
 		$parts    = explode( '\\', $relative );
 
 		if ( 'Admin' === $parts[0] ) {

@@ -13,20 +13,29 @@ use Abilities_Relay\ActivityLog;
 
 defined( 'ABSPATH' ) || exit();
 
+/**
+ * Activity log screen under Settings.
+ */
 final class ActivityPage {
 
 	public const MENU_SLUG = 'abilities-relay-activity';
 
+	/**
+	 * Add the menu entry.
+	 */
 	public static function register(): void {
 		add_options_page(
 			__( 'Activity Log', 'abilities-relay' ),
 			__( 'Relay Activity Log', 'abilities-relay' ),
 			'manage_options',
 			self::MENU_SLUG,
-			array( static::class, 'render' )
+			array( self::class, 'render' )
 		);
 	}
 
+	/**
+	 * Print the log table.
+	 */
 	public static function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;

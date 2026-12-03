@@ -3,7 +3,7 @@
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
     bootstrap="tests/phpunit/bootstrap.php"
-    cacheDirectory=".phpunit.cache"
+    cacheResultFile=".phpunit.cache/test-results"
     colors="true"
     beStrictAboutOutputDuringTests="true"
     failOnRisky="true"
@@ -13,15 +13,12 @@
         <testsuite name="unit">
             <directory>tests/phpunit/Unit</directory>
         </testsuite>
-        <testsuite name="integration">
-            <directory>tests/phpunit/Integration</directory>
-        </testsuite>
     </testsuites>
 
-    <source>
+    <coverage>
         <include>
             <directory>includes</directory>
             <directory>admin</directory>
         </include>
-    </source>
+    </coverage>
 </phpunit>

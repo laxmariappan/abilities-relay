@@ -11,16 +11,27 @@ namespace Abilities_Relay;
 
 defined( 'ABSPATH' ) || exit();
 
+/**
+ * Reads and writes the activity log table.
+ */
 final class ActivityLog {
 
 	private const TABLE_SUFFIX = 'abilities_relay_log';
 	public const  MAX_ROWS     = 100;
 
+	/**
+	 * Prefixed log table name.
+	 *
+	 * @return string
+	 */
 	public static function table_name(): string {
 		global $wpdb;
 		return $wpdb->prefix . self::TABLE_SUFFIX;
 	}
 
+	/**
+	 * Create or upgrade the log table.
+	 */
 	public static function create_table(): void {
 		global $wpdb;
 		$table      = self::table_name();
@@ -69,6 +80,13 @@ final class ActivityLog {
 		return $response;
 	}
 
+	/**
+	 * Store one call and drop rows beyond MAX_ROWS.
+	 *
+	 * @param string $tool_name    WebMCP tool name.
+	 * @param string $ability_name Ability name.
+	 * @param bool   $result_ok    Whether the run succeeded.
+	 */
 	public static function record( string $tool_name, string $ability_name, bool $result_ok = true ): void {
 		global $wpdb;
 
@@ -87,7 +105,6 @@ final class ActivityLog {
 		// Prune rows beyond MAX_ROWS.
 		$wpdb->query(
 			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				"DELETE FROM {$wpdb->prefix}abilities_relay_log
 				 WHERE id NOT IN (
 				   SELECT id FROM (
@@ -101,17 +118,17 @@ final class ActivityLog {
 	}
 
 	/**
+	 * Newest log rows with the user's login.
+	 *
+	 * @param int $limit Maximum rows.
 	 * @return list<array<string,mixed>>
 	 */
 	public static function get_recent( int $limit = 100 ): array {
 		global $wpdb;
-		$table = self::table_name();
-
 		return (array) $wpdb->get_results(
 			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				"SELECT l.*, u.user_login
-				 FROM {$table} l
+				 FROM {$wpdb->prefix}abilities_relay_log l
 				 LEFT JOIN {$wpdb->users} u ON l.user_id = u.ID
 				 ORDER BY l.id DESC LIMIT %d",
 				absint( $limit )

@@ -11,6 +11,9 @@ namespace Abilities_Relay;
 
 defined( 'ABSPATH' ) || exit();
 
+/**
+ * Turns registered Abilities into WebMCP tool descriptors.
+ */
 final class ManifestBuilder {
 
 	/**
@@ -23,7 +26,10 @@ final class ManifestBuilder {
 	 */
 	public static function build(): array {
 		if ( ! is_user_logged_in() ) {
-			return array( 'tools' => array(), 'version' => Plugin::VERSION );
+			return array(
+				'tools'   => array(),
+				'version' => Plugin::VERSION,
+			);
 		}
 
 		$abilities = self::collect();
@@ -64,7 +70,11 @@ final class ManifestBuilder {
 			return array();
 		}
 
-		/** @var array<string, \WP_Ability> $all */
+		/**
+		 * Every registered Ability.
+		 *
+		 * @var array<string, \WP_Ability> $all
+		 */
 		$all = wp_get_abilities();
 		// Unset means never saved: allow all. A saved list, even empty, is exact.
 		$enabled = get_option( 'abilities_relay_enabled_abilities', false );

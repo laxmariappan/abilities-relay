@@ -9,12 +9,20 @@
     <exclude-pattern>*/tests/*</exclude-pattern>
 
     <rule ref="WordPress">
-        <exclude name="WordPress.Files.FileName.InvalidClassFileName"/>
+        <!-- Class files follow PSR-4, matching includes/Autoloader.php. -->
+        <exclude name="WordPress.Files.FileName"/>
+    </rule>
+
+    <!-- The activity log is a custom table; it is read live and written once per call. -->
+    <rule ref="WordPress.DB.DirectDatabaseQuery">
+        <exclude-pattern>*/includes/ActivityLog.php</exclude-pattern>
     </rule>
 
     <rule ref="WordPress.WP.I18n">
         <properties>
-            <property name="text_domain" type="array" value="abilities-relay"/>
+            <property name="text_domain" type="array">
+                <element value="abilities-relay"/>
+            </property>
         </properties>
     </rule>
 

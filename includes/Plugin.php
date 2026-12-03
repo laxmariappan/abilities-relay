@@ -11,13 +11,26 @@ namespace Abilities_Relay;
 
 defined( 'ABSPATH' ) || exit();
 
+/**
+ * Boots the plugin.
+ */
 final class Plugin {
 
 	public const VERSION = '0.1.0';
 	public const DIR     = __DIR__;
 
+	/**
+	 * Singleton instance.
+	 *
+	 * @var self|null
+	 */
 	private static ?self $instance = null;
 
+	/**
+	 * Get the single instance.
+	 *
+	 * @return self
+	 */
 	public static function instance(): self {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
@@ -25,20 +38,34 @@ final class Plugin {
 		return self::$instance;
 	}
 
+	/**
+	 * Register hooks once.
+	 */
 	private function __construct() {
 		$this->register_hooks();
 	}
 
-	/** @codeCoverageIgnore */
+	/**
+	 * Forbid cloning.
+	 *
+	 * @codeCoverageIgnore
+	 */
 	public function __clone() {
 		_doing_it_wrong( __METHOD__, 'Cloning is forbidden.', '0.1.0' );
 	}
 
-	/** @codeCoverageIgnore */
+	/**
+	 * Forbid unserializing.
+	 *
+	 * @codeCoverageIgnore
+	 */
 	public function __wakeup() {
 		_doing_it_wrong( __METHOD__, 'Unserializing is forbidden.', '0.1.0' );
 	}
 
+	/**
+	 * Attach WordPress hooks.
+	 */
 	private function register_hooks(): void {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_menu', array( Admin\SettingsPage::class, 'register' ) );
@@ -73,7 +100,10 @@ final class Plugin {
 		$asset_file = dirname( self::DIR ) . '/build/index.asset.php';
 		$asset      = file_exists( $asset_file )
 			? require $asset_file
-			: array( 'dependencies' => array(), 'version' => self::VERSION );
+			: array(
+				'dependencies' => array(),
+				'version'      => self::VERSION,
+			);
 
 		wp_enqueue_script(
 			'abilities-relay',
